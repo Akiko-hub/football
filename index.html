@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Football Carnival — v5</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#1c1c1e;display:flex;justify-content:center;font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif}
+.phone{width:390px;height:100vh;background:#f2f2f7;display:flex;flex-direction:column;position:relative;overflow:hidden;flex-shrink:0}
+
+/* fix: overlays use position:fixed on body, not clipped by phone */
+body > .ov{position:fixed}
+
+/* ── HERO ── */
+.hero{background:linear-gradient(155deg,#0a4d1f 0%,#166534 50%,#15803d 100%);padding:14px 14px 12px;flex-shrink:0;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0,rgba(255,255,255,.025) 20px,transparent 20px,transparent 40px)}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;position:relative;z-index:1}
+.hero-title{font-size:19px;font-weight:900;color:#fff;letter-spacing:.3px;line-height:1.15}
+.hero-title em{color:#fbbf24;font-style:normal}
+.hero-sub{font-size:10px;color:rgba(255,255,255,.7);margin-top:1px}
+.hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;position:relative;z-index:1}
+.hstat{background:rgba(0,0,0,.18);border-radius:8px;padding:7px 10px;border:1px solid rgba(255,255,255,.08)}
+.hstat .l{font-size:9px;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px}
+.hstat .v{font-size:15px;font-weight:800;color:#fbbf24;line-height:1}
+.hero-bot{display:flex;justify-content:space-between;align-items:center;margin-top:9px;position:relative;z-index:1}
+.hero-stage{font-size:10px;color:rgba(255,255,255,.65)}
+.hero-stage b{color:#fbbf24}
+.hbtn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:11px;padding:5px 11px;border-radius:10px;cursor:pointer}
+.hbtn:hover{background:rgba(255,255,255,.25)}
+.qbtn{width:24px;height:24px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);border-radius:50%;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* ── STAGE TABS ── */
+.stage-tabs{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid #e5e7eb;flex-shrink:0}
+.stage-tabs::-webkit-scrollbar{display:none}
+.stab{flex-shrink:0;padding:10px 14px;font-size:11px;font-weight:600;color:#9ca3af;cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;transition:.12s}
+.stab.on{color:#16a34a;border-bottom-color:#16a34a}
+
+/* ── SCROLL ── */
+.scroll{flex:1;overflow-y:auto;padding:10px 10px 6px}
+.scroll::-webkit-scrollbar{width:3px}
+.scroll::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:2px}
+.tab-content{display:none}
+.tab-content.on{display:block}
+
+/* ── SECTION LABEL ── */
+.sec-label{font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;padding:6px 2px 5px;display:flex;align-items:center;gap:6px}
+.sec-label::after{content:'';flex:1;height:1px;background:#e5e7eb}
+
+/* ── MATCH CARD ── */
+.mc{background:#fff;border:1px solid #e5e7eb;border-radius:13px;padding:12px;margin-bottom:8px;cursor:pointer;transition:box-shadow .15s}
+.mc:active{opacity:.85}
+.mc.no-tap{cursor:default;pointer-events:none}
+.mc:hover:not(.no-tap){box-shadow:0 3px 12px rgba(0,0,0,.1)}
+.mc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.mc-info{font-size:10px;color:#9ca3af}
+.badge{font-size:10px;padding:2px 8px;border-radius:8px;font-weight:700;flex-shrink:0}
+.b-open{background:#dcfce7;color:#16a34a}
+.b-closed{background:#fee2e2;color:#dc2626}
+.b-settled{background:#f3f4f6;color:#6b7280}
+.countdown{font-size:10px;color:#dc2626;font-weight:700;margin-bottom:4px}
+
+/* teams layout */
+.mc-teams{display:flex;align-items:center;padding:6px 0 4px}
+.mteam{text-align:center;flex:1}
+.mteam .flag{font-size:26px;line-height:1}
+.mteam .tname{font-size:12px;font-weight:700;margin-top:3px;color:#111}
+.mteam .tname.win{color:#16a34a}
+.mteam .tname.lose{color:#c0c0c0}
+.mteam .tstake{font-size:10px;color:#9ca3af;margin-top:1px}
+.mvs{font-size:13px;font-weight:700;color:#d1d5db;flex-shrink:0;padding:0 6px}
+
+/* tap-to-bet glow */
+.tap-hint{font-size:10px;font-weight:700;color:#16a34a;margin-top:2px;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+.mteam.tappable .flag{filter:drop-shadow(0 0 4px rgba(34,197,94,.6));animation:flagglow 1.8s ease-in-out infinite}
+@keyframes flagglow{0%,100%{filter:drop-shadow(0 0 2px rgba(34,197,94,.3))}50%{filter:drop-shadow(0 0 7px rgba(34,197,94,.8))}}
+
+.mc-pool-row{text-align:center;margin-top:4px}
+.pool-badge{display:inline-block;background:#dcfce7;color:#15803d;font-size:10px;font-weight:700;padding:3px 9px;border-radius:8px}
+.mc-bar-row{display:flex;align-items:center;gap:5px;margin-top:7px;font-size:10px;color:#9ca3af}
+.mc-bar{flex:1;height:3px;background:#e5e7eb;border-radius:2px;overflow:hidden}
+.mc-bar-inner{height:100%;background:#22c55e;border-radius:2px}
+
+/* settled result row */
+.mc-result{display:flex;justify-content:flex-end;align-items:flex-end;flex-direction:column;margin-top:6px;padding-top:6px;border-top:1px solid #f3f4f6;font-size:10px;font-weight:700;gap:2px}
+.mc-result .sent-tip{font-size:9px;font-weight:400;color:#16a34a;display:flex;align-items:center;gap:2px}
+.mc-result .sent-tip::before{content:'✓';font-size:8px;background:#dcfce7;color:#16a34a;border-radius:50%;width:11px;height:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.cg{color:#16a34a}
+.cr{color:#dc2626}
+.cgg{color:#9ca3af;font-weight:400}
+
+/* ── BOTTOM USER BAR ── */
+.user-bar{background:#fff;border-top:1px solid #e5e7eb;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;cursor:pointer}
+.user-bar:hover{background:#f9fafb}
+.av-me{width:36px;height:36px;border-radius:50%;background:#7c3aed;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.user-bar-info{flex:1}
+.user-bar-name{font-size:13px;font-weight:700;color:#111;display:flex;align-items:center;gap:4px}
+.user-bar-name .star{color:#16a34a}
+.user-bar-sub{font-size:11px;color:#9ca3af;margin-top:1px}
+.user-bar-wins{font-size:14px;font-weight:800;color:#16a34a}
+
+/* ── PAGES ── */
+.pg{display:none;flex:1;flex-direction:column;overflow:hidden;min-height:0}
+.pg.on{display:flex}
+
+/* ── LEADERBOARD ── */
+.lb-hero{background:linear-gradient(145deg,#0a4d1f,#16a34a);padding:14px;flex-shrink:0}
+.lb-hero-title{font-size:14px;font-weight:900;color:#fff;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.lb-rewards{display:flex;gap:8px}
+.lb-rew{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:9px 6px;text-align:center}
+.lb-rew.gold{border-color:#fbbf24;background:rgba(251,191,36,.18)}
+.rew-img{width:100%;aspect-ratio:1;background:rgba(255,255,255,.18);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:9px;color:rgba(255,255,255,.5);margin-bottom:6px;border:1px dashed rgba(255,255,255,.35)}
+.rew-days{font-size:16px;font-weight:800;color:#fbbf24;line-height:1}
+.rew-type{font-size:9px;color:rgba(255,255,255,.8);margin-top:2px}
+.rew-sub{font-size:8px;color:rgba(255,255,255,.5);margin-top:1px}
+.lb-scroll{flex:1;overflow-y:auto}
+.lb-sec{font-size:11px;font-weight:700;color:#374151;padding:10px 14px 6px}
+.lb-row{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid #f3f4f6}
+.rank{width:22px;text-align:center;font-size:13px;font-weight:800;color:#9ca3af;flex-shrink:0}
+.rank.r1{color:#fbbf24}
+.rank.r2{color:#94a3b8}
+.rank.r3{color:#b45309}
+.avlb{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+.lb-info{flex:1}
+.lb-name{font-size:13px;font-weight:700;color:#111}
+.lb-hits{font-size:11px;color:#9ca3af;margin-top:1px}
+.lb-wins-val{font-size:12px;font-weight:700;color:#16a34a;text-align:right}
+
+/* ── RULES ── */
+.rules-head{background:#22c55e;padding:16px;text-align:center;flex-shrink:0;position:relative;display:flex;align-items:center;justify-content:center}
+.rules-head h2{font-size:24px;font-weight:900;letter-spacing:4px;color:#fff;text-transform:uppercase}
+.rules-back{position:absolute;left:12px;background:rgba(255,255,255,.25);border:none;border-radius:50%;width:30px;height:30px;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.rules-body{flex:1;overflow-y:auto;padding:14px 14px 20px}
+.rb{margin-bottom:16px}
+.rb h3{font-size:11px;font-weight:700;color:#16a34a;border-left:3px solid #22c55e;padding-left:8px;margin-bottom:7px;text-transform:uppercase;letter-spacing:.5px}
+.rb p,.rb li{font-size:13px;color:#374151;line-height:1.75}
+.rb ul{padding-left:16px}
+.fbox{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;font-size:13px;color:#111;line-height:1.8;margin-bottom:10px}
+.fbox strong{color:#15803d}
+.pool-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f3f4f6;font-size:13px}
+.pool-row:last-child{border-bottom:none}
+
+/* ── OVERLAYS ── */
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:flex-end;justify-content:center}
+.ov.ctr{align-items:center}
+.ov.show{display:flex}
+.sheet{background:#fff;border-radius:20px 20px 0 0;width:390px;max-height:88vh;overflow-y:auto;padding:18px 16px 36px}
+.sheet::-webkit-scrollbar{display:none}
+.sh-handle{width:36px;height:4px;background:#e5e7eb;border-radius:2px;margin:0 auto 14px}
+.sh-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sh-title{font-size:15px;font-weight:700;color:#111}
+.xbtn{width:28px;height:28px;background:#f3f4f6;border:none;border-radius:50%;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* bet sheet */
+.bet-match-info{text-align:center;padding-bottom:10px;border-bottom:1px solid #f3f4f6;margin-bottom:10px}
+.bet-teams-row{display:flex;align-items:center;justify-content:center;gap:16px;margin:6px 0}
+.bteam .flag{font-size:28px}
+.bteam .name{font-size:13px;font-weight:700;margin-top:2px}
+.bet-meta{font-size:10px;color:#9ca3af;margin-top:3px}
+.sec-lbl{font-size:12px;font-weight:700;color:#333;margin:12px 0 7px}
+.picks{display:flex;gap:8px}
+.pick{flex:1;border:1.5px solid #e5e7eb;border-radius:10px;padding:10px 8px;text-align:center;cursor:pointer;transition:.15s;background:#fff}
+.pick.sel{border-color:#22c55e;background:#f0fdf4}
+.pick .pflag{font-size:22px}
+.pick .pname{font-size:12px;font-weight:700;margin-top:4px;color:#111}
+.pick .pst{font-size:10px;color:#9ca3af;margin-top:2px}
+.coin-row{display:flex;gap:6px;margin-bottom:7px}
+.cbtn{flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:8px 4px;font-size:12px;font-weight:600;cursor:pointer;background:#fff;color:#333;transition:.15s;text-align:center}
+.cbtn:hover,.cbtn.sel{border-color:#22c55e;background:#f0fdf4;color:#16a34a}
+.inp-wrap{border:1px solid #e5e7eb;border-radius:8px;display:flex;align-items:center;padding:0 10px;margin-bottom:8px}
+.inp-wrap:focus-within{border-color:#22c55e}
+.inp-wrap input{flex:1;border:none;outline:none;font-size:14px;padding:9px 0;background:transparent;color:#111}
+.inp-wrap .unit{font-size:11px;color:#aaa}
+.bal-row{font-size:11px;color:#9ca3af;margin-bottom:12px}
+.bal-row b{color:#111}
+.abtn{width:100%;padding:13px;border-radius:12px;font-size:14px;font-weight:700;border:none;cursor:pointer;transition:.15s}
+.a-dis{background:#f3f4f6;color:#9ca3af;cursor:not-allowed}
+.a-go{background:#22c55e;color:#fff}
+.a-topup{background:#ef4444;color:#fff}
+
+/* history */
+.hi-item{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 0;border-bottom:1px solid #f3f4f6}
+.hi-item:last-child{border-bottom:none}
+.hi-l .ht{font-size:13px;font-weight:700;color:#111}
+.hi-l .hd{font-size:11px;color:#9ca3af;margin-top:2px}
+.hi-l .htag{display:inline-block;background:#dcfce7;color:#15803d;font-size:9px;padding:1px 6px;border-radius:5px;font-weight:700;margin-top:3px}
+.hi-r{font-size:13px;font-weight:700}
+.hi-r.pos{color:#16a34a}
+.hi-r.neg{color:#dc2626}
+.hi-r.zero{color:#9ca3af}
+
+/* result modal */
+.rm-card{background:#fff;border-radius:16px;width:340px;overflow:hidden}
+.rm-head{background:#22c55e;padding:14px;text-align:center;position:relative}
+.rm-head h3{font-size:14px;font-weight:900;color:#fff;text-transform:uppercase;letter-spacing:1px}
+.rm-total{background:#fff;color:#22c55e;border-radius:14px;display:inline-block;padding:4px 14px;font-size:12px;font-weight:700;margin-top:7px}
+.rmx{position:absolute;top:9px;right:9px;width:22px;height:22px;background:rgba(255,255,255,.3);border-radius:50%;border:none;color:#fff;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.rm-list{padding:0 13px 4px}
+.rm-row{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 0;border-bottom:1px solid #f3f4f6;gap:8px}
+.rm-row:last-child{border-bottom:none}
+.rm-l{display:flex;align-items:flex-start;gap:7px}
+.rm-flags{font-size:14px;margin-top:1px}
+.rm-match{font-size:12px;font-weight:700;color:#111}
+.rm-det{font-size:10px;color:#9ca3af;margin-top:2px}
+.rm-sent{font-size:10px;color:#16a34a;margin-top:3px;display:flex;align-items:center;gap:3px}
+.rm-sent::before{content:'✓';font-size:9px;background:#dcfce7;color:#16a34a;border-radius:50%;width:13px;height:13px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.rm-lost-note{font-size:10px;color:#9ca3af;margin-top:3px}
+.rm-r{text-align:right;font-size:13px;font-weight:800;flex-shrink:0;min-width:60px}
+.rm-r.win{color:#16a34a}
+.rm-r.lose{color:#dc2626}
+.rm-r .rsub{font-size:9px;font-weight:400;display:block;margin-top:2px;color:#9ca3af}
+.rm-cont{display:block;background:#22c55e;color:#fff;border:none;width:calc(100% - 24px);margin:6px 12px 12px;padding:11px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer}
+
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;font-weight:600;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- ══ HERO ══ -->
+  <div class="hero" id="hero-area">
+    <div class="hero-top">
+      <div>
+        <div class="hero-title">FOOTBALL <em>CARNIVAL</em></div>
+        <div class="hero-sub">Pick the Winner, Score Big Rewards</div>
+      </div>
+      <!-- right: ? and trophy stacked -->
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:center;position:relative;z-index:1">
+        <button class="qbtn" onclick="showPage('pg-rules')">?</button>
+        <button class="qbtn" onclick="showPage('pg-lb')" title="球王榜">🏆</button>
+      </div>
+    </div>
+    <!-- 4 stats -->
+    <div class="hero-stats" style="margin-top:10px">
+      <div class="hstat">
+        <div class="l">Total Coins Circulated</div>
+        <div class="v">214,600</div>
+      </div>
+      <div class="hstat">
+        <div class="l">Already Sent 🪙</div>
+        <div class="v">98,200</div>
+      </div>
+      <div class="hstat">
+        <div class="l">Participants</div>
+        <div class="v">3,447</div>
+      </div>
+      <div class="hstat">
+        <div class="l">Stage</div>
+        <div class="v" style="font-size:11px;color:#fff;font-weight:700;margin-top:2px">Quarter-finals</div>
+      </div>
+    </div>
+    <div class="hero-bot">
+      <div style="font-size:10px;color:rgba(255,255,255,0)">.</div>
+      <button class="hbtn" onclick="openOv('ov-hist')">📋 Bet History</button>
+    </div>
+  </div>
+
+  <!-- ══ PAGE: MAIN ══ -->
+  <div class="pg on" id="pg-main">
+    <div class="stage-tabs">
+      <div class="stab" data-content="tc-r16">R16</div>
+      <div class="stab on" data-content="tc-qf">Quarter-finals</div>
+      <div class="stab" data-content="tc-sf">Semi-finals</div>
+      <div class="stab" data-content="tc-3rd">3rd Place</div>
+      <div class="stab" data-content="tc-final">Final</div>
+    </div>
+
+    <div class="scroll">
+
+      <!-- ── R16 ── -->
+      <div class="tab-content" id="tc-r16">
+        <div class="sec-label">Settled · 8 matches</div>
+
+        <!-- 未投注 -->
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 5 · 01:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇺🇸</div><div class="tname win">USA ✓</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇵🇦</div><div class="tname lose">Panama</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 62,000 Coins</span></div>
+          <div class="mc-result"><span class="cgg">— No bet placed</span></div>
+        </div>
+
+        <!-- 两边都押注 -->
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 5 · 05:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇵🇹</div><div class="tname win">Portugal ✓</div><div class="tstake">Your stake: 200 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇨🇭</div><div class="tname lose">Switzerland</div><div class="tstake">Your stake: 100 coins</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 71,000 Coins</span></div>
+          <div class="mc-result"><span class="cg">You Won: +480 coins(这里是用户投注金额+赢了分到的金额)</span></div>
+        </div>
+
+        <!-- 有投注 won -->
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 6 · 04:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇫🇷</div><div class="tname win">France ✓</div><div class="tstake">Your stake: 200 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇧🇪</div><div class="tname lose">Belgium</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 88,000 Coins</span></div>
+          <div class="mc-result"><span class="cg">You Won: +820 coins</span></div>
+        </div>
+
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 6 · 08:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇩🇪</div><div class="tname win">Germany ✓</div><div class="tstake">Your stake: 300 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇩🇰</div><div class="tname lose">Denmark</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 74,000 Coins</span></div>
+          <div class="mc-result"><span class="cg">You Won: +150 coins</span></div>
+        </div>
+
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 7 · 03:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇦🇷</div><div class="tname win">Argentina ✓</div><div class="tstake">Your stake: 500 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇪🇨</div><div class="tname lose">Ecuador</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 91,000 Coins</span></div>
+          <div class="mc-result"><span class="cg">You Won: +560 coins</span></div>
+        </div>
+
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 7 · 08:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇧🇷</div><div class="tname win">Brazil ✓</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇵🇾</div><div class="tname lose">Paraguay</div><div class="tstake">Your stake: 100 coins</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 83,000 Coins</span></div>
+          <div class="mc-result"><span class="cr">You Lost: -100 coins</span></div>
+        </div>
+
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 8 · 00:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🏴󠁧󠁢󠁥󠁮󠁧󠁿</div><div class="tname win">England ✓</div><div class="tstake">Your stake: 200 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇸🇪</div><div class="tname lose">Sweden</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 68,000 Coins</span></div>
+          <div class="mc-result"><span class="cg">You Won: +410 coins</span></div>
+        </div>
+
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">R16 · Jul 8 · 04:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇳🇱</div><div class="tname win">Netherlands ✓</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇯🇵</div><div class="tname lose">Japan</div><div class="tstake">Your stake: 300 coins</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 77,000 Coins</span></div>
+          <div class="mc-result"><span class="cr">You Lost: -300 coins</span></div>
+        </div>
+      </div>
+
+      <!-- ── QF ── -->
+      <div class="tab-content on" id="tc-qf">
+
+        <div class="sec-label">Betting Open</div>
+
+        <!-- Open — 用户未投注，tap to bet 高亮 -->
+        <div class="mc" onclick="openBet('France','Brazil','🇫🇷','🇧🇷',42000,35000)">
+          <div class="mc-top"><div class="mc-info">QF · Jul 10 · 04:00</div><div class="badge b-open">Betting Open</div></div>
+          <div class="countdown">Betting closes in 02:18:44</div>
+          <div class="mc-teams">
+            <div class="mteam tappable"><div class="flag">🇫🇷</div><div class="tname">France</div><div class="tap-hint">↑ Tap to Bet</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam tappable"><div class="flag">🇧🇷</div><div class="tname">Brazil</div><div class="tap-hint">↑ Tap to Bet</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 177,000 Coins</span></div>
+          <div class="mc-bar-row"><span>55%</span><div class="mc-bar"><div class="mc-bar-inner" style="width:55%"></div></div><span>45%</span></div>
+        </div>
+
+        <!-- Open — 用户已投注 -->
+        <div class="mc" onclick="openBet('Germany','England','🇩🇪','🏴󠁧󠁢󠁥󠁮󠁧󠁿',28000,38000)">
+          <div class="mc-top"><div class="mc-info">QF · Jul 11 · 03:00</div><div class="badge b-open">Betting Open</div></div>
+          <div class="countdown">Betting closes in 26:10:22</div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇩🇪</div><div class="tname">Germany</div><div class="tstake">Your stake: 500 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🏴󠁧󠁢󠁥󠁮󠁧󠁿</div><div class="tname">England</div><div class="tstake">Staked 38,000</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 166,000 Coins</span></div>
+          <div class="mc-bar-row"><span>42%</span><div class="mc-bar"><div class="mc-bar-inner" style="width:42%"></div></div><span>58%</span></div>
+        </div>
+
+        <div class="sec-label">Betting Closed · In Progress</div>
+
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">QF · Jul 10 · 00:00</div><div class="badge b-closed">Betting Closed</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇦🇷</div><div class="tname">Argentina</div><div class="tstake">Your stake: 300 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇵🇹</div><div class="tname">Portugal</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 198,000 Coins</span></div>
+          <div class="mc-bar-row"><span>51%</span><div class="mc-bar"><div class="mc-bar-inner" style="width:51%"></div></div><span>49%</span></div>
+        </div>
+
+        <div class="sec-label">Settled</div>
+
+        <div class="mc no-tap">
+          <div class="mc-top"><div class="mc-info">QF · Jul 9 · 04:00</div><div class="badge b-settled">Settled</div></div>
+          <div class="mc-teams">
+            <div class="mteam"><div class="flag">🇳🇱</div><div class="tname win">Netherlands ✓</div><div class="tstake">Your stake: 200 coins</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam"><div class="flag">🇺🇸</div><div class="tname lose">USA</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 185,000 Coins</span></div>
+          <div class="mc-result"><span class="cg">You Won: +1,240 coins</span></div>
+        </div>
+      </div>
+
+      <!-- ── SF ── -->
+      <div class="tab-content" id="tc-sf">
+        <div class="sec-label">Betting Open · 2 matches</div>
+        <div class="mc" onclick="openBet('France','Argentina','🇫🇷','🇦🇷',0,0)">
+          <div class="mc-top"><div class="mc-info">SF · Jul 15 · 03:00</div><div class="badge b-open">Betting Open</div></div>
+          <div class="countdown">Betting closes in 4d 22:00:00</div>
+          <div class="mc-teams">
+            <div class="mteam tappable"><div class="flag">🇫🇷</div><div class="tname">France</div><div class="tap-hint">↑ Tap to Bet</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam tappable"><div class="flag">🇦🇷</div><div class="tname">Argentina</div><div class="tap-hint">↑ Tap to Bet</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 200,000 Coins (Guaranteed)</span></div>
+        </div>
+        <div class="mc" onclick="openBet('Germany','Netherlands','🇩🇪','🇳🇱',0,0)">
+          <div class="mc-top"><div class="mc-info">SF · Jul 16 · 03:00</div><div class="badge b-open">Betting Open</div></div>
+          <div class="countdown">Betting closes in 5d 22:00:00</div>
+          <div class="mc-teams">
+            <div class="mteam tappable"><div class="flag">🇩🇪</div><div class="tname">Germany</div><div class="tap-hint">↑ Tap to Bet</div></div>
+            <div class="mvs">VS</div>
+            <div class="mteam tappable"><div class="flag">🇳🇱</div><div class="tname">Netherlands</div><div class="tap-hint">↑ Tap to Bet</div></div>
+          </div>
+          <div class="mc-pool-row"><span class="pool-badge">POOL 200,000 Coins (Guaranteed)</span></div>
+        </div>
+      </div>
+
+      <!-- ── 3rd ── -->
+      <div class="tab-content" id="tc-3rd">
+        <div style="padding:30px 16px;text-align:center">
+          <div style="font-size:32px;margin-bottom:12px">⏳</div>
+          <div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:4px">Matchup TBD</div>
+          <div style="font-size:12px;color:#9ca3af">Betting opens after Semi-finals</div>
+          <div style="margin-top:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;font-size:12px;color:#15803d">
+            <strong>Guaranteed Pool: 400,000 Coins</strong><br><span style="color:#6b7280;font-size:11px">Jul 19 · 05:00 (North America Time)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Final ── -->
+      <div class="tab-content" id="tc-final">
+        <div style="padding:30px 16px;text-align:center">
+          <div style="font-size:32px;margin-bottom:12px">🏆</div>
+          <div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:4px">Final Matchup TBD</div>
+          <div style="font-size:12px;color:#9ca3af">Betting opens after Semi-finals</div>
+          <div style="margin-top:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px;font-size:12px;color:#92400e">
+            <strong>Guaranteed Pool: 800,000 Coins</strong><br><span style="color:#a16207;font-size:11px">Jul 20 · 03:00 (North America Time)</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /scroll -->
+
+    <div class="user-bar" onclick="showPage('pg-lb')">
+      <div class="av-me">ME</div>
+      <div class="user-bar-info">
+        <div class="user-bar-name">ME <span class="star">★</span></div>
+        <div class="user-bar-sub">hits: 3</div>
+      </div>
+      <div class="user-bar-wins">+13,345 winnings</div>
+    </div>
+  </div><!-- /pg-main -->
+
+  <!-- ══ PAGE: LEADERBOARD ══ -->
+  <div class="pg" id="pg-lb">
+    <div class="lb-hero">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="lb-hero-title">King of the Pitch 🏆</div>
+        <button onclick="showPage('pg-main')" style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);border-radius:8px;color:#fff;font-size:11px;padding:4px 10px;cursor:pointer">← Back</button>
+      </div>
+      <div class="lb-rewards">
+        <div class="lb-rew">
+          <div class="rew-img">座驾和头像框的图片依然是点开可放大</div>
+          <div class="rew-days">2</div>
+          <div class="rew-type">Frame&amp;Ride</div>
+          <div class="rew-sub">5 days · Top2-Top3</div>
+        </div>
+        <div class="lb-rew gold">
+          <div class="rew-img" style="border-color:rgba(251,191,36,.6)">图片</div>
+          <div class="rew-days" style="font-size:22px">1</div>
+          <div class="rew-type">Frame&amp;Ride</div>
+          <div class="rew-sub">7 days · Top 1 only</div>
+        </div>
+        <div class="lb-rew">
+          <div class="rew-img">图片</div>
+          <div class="rew-days">3</div>
+          <div class="rew-type">Frame</div>
+          <div class="rew-sub">3 days · Top 4-Top 10</div>
+        </div>
+      </div>
+    </div>
+    <div class="lb-scroll">
+      <div class="lb-sec">Leaderboard</div>
+      <div class="lb-row" style="background:#fffbeb">
+        <div class="rank r1">1</div>
+        <div class="avlb" style="background:#059669">KJ</div>
+        <div class="lb-info"><div class="lb-name">KingJack</div><div class="lb-hits">hits: 11</div></div>
+        <div class="lb-wins-val">+18,220 winnings</div>
+      </div>
+      <div class="lb-row">
+        <div class="rank r2">2</div>
+        <div class="avlb" style="background:#f59e0b">ZW</div>
+        <div class="lb-info"><div class="lb-name">ZhuWang</div><div class="lb-hits">hits: 12</div></div>
+        <div class="lb-wins-val">+28,220 winnings</div>
+      </div>
+      <div class="lb-row" style="background:#fdf8f1">
+        <div class="rank r3">3</div>
+        <div class="avlb" style="background:#dc2626">MR</div>
+        <div class="lb-info"><div class="lb-name">MagicR</div><div class="lb-hits">hits: 8</div></div>
+        <div class="lb-wins-val">+8,220 winnings</div>
+      </div>
+      <div class="lb-row">
+        <div class="rank">4</div>
+        <div class="avlb" style="background:#6366f1">SL</div>
+        <div class="lb-info"><div class="lb-name">StarLion</div><div class="lb-hits">hits: 7</div></div>
+        <div class="lb-wins-val">+18,220 winnings</div>
+      </div>
+      <div class="lb-row">
+        <div class="rank">5</div>
+        <div class="avlb" style="background:#0ea5e9">FC</div>
+        <div class="lb-info"><div class="lb-name">FootCrazy</div><div class="lb-hits">hits: 6</div></div>
+        <div class="lb-wins-val">+18,220 winnings</div>
+      </div>
+      <!-- ME row -->
+      <div class="lb-row" style="background:#f0fdf4;margin:6px 8px;border-radius:12px;border:1.5px solid #bbf7d0">
+        <div class="rank" style="color:#16a34a;font-size:14px">23</div>
+        <div class="avlb" style="background:#7c3aed">ME</div>
+        <div class="lb-info"><div class="lb-name" style="color:#16a34a">ME ★</div><div class="lb-hits">hits: 3</div></div>
+        <div class="lb-wins-val">+18,220 winnings</div>
+      </div>
+    </div>
+    <div class="user-bar" onclick="showPage('pg-main')">
+      <div class="av-me">ME</div>
+      <div class="user-bar-info">
+        <div class="user-bar-name">ME <span class="star">★</span></div>
+        <div class="user-bar-sub">hits: 3</div>
+      </div>
+      <div class="user-bar-wins">+13,345 winnings</div>
+    </div>
+  </div>
+
+  <!-- ══ PAGE: RULES ══ -->
+  <div class="pg" id="pg-rules">
+    <div class="rules-head">
+      <button class="rules-back" onclick="showPage('pg-main')">‹</button>
+      <h2>RULES</h2>
+    </div>
+    <div class="rules-body">
+      <div class="rb">
+        <h3>活动时间英文版见规则啦</h3>
+        <p>7月5日 01:00 — 7月20日 03:00（北美时间）</p>
+      </div>
+      <div class="rb">
+        <h3>见prd规则页</h3>
+        <ul>
+          <li>见prd哦</li>
+        </ul>
+      </div>
+      <div class="rb">
+        <h3>一样哦</h3>
+      </div>
+    </div>
+  </div><!-- /pg-rules -->
+
+</div><!-- /phone -->
+
+<!-- ══ OVERLAY: 投注弹窗 ══ -->
+<div class="ov" id="ov-bet">
+  <div class="sheet">
+    <div class="sh-handle"></div>
+    <div class="sh-head">
+      <div class="sh-title" id="bet-title">France vs Brazil</div>
+      <button class="xbtn" onclick="closeOv('ov-bet')">✕</button>
+    </div>
+    <div class="bet-match-info">
+      <div class="bet-teams-row">
+        <div class="bteam"><div class="flag" id="bf1">🇫🇷</div><div class="name" id="bn1">France</div></div>
+        <div style="font-size:18px;font-weight:700;color:#d1d5db">VS</div>
+        <div class="bteam"><div class="flag" id="bf2">🇧🇷</div><div class="name" id="bn2">Brazil</div></div>
+      </div>
+      <div class="bet-meta">Pool 177,000 coins · Closes in 02:18:44</div>
+    </div>
+    <div class="sec-lbl">Pick your winner</div>
+    <div class="picks">
+      <div class="pick" id="pk1" onclick="pickTeam(1)">
+        <div class="pflag" id="pkf1">🇫🇷</div>
+        <div class="pname" id="pkn1">France</div>
+        <div class="pst" id="pks1">Staked 42,000</div>
+      </div>
+      <div class="pick" id="pk2" onclick="pickTeam(2)">
+        <div class="pflag" id="pkf2">🇧🇷</div>
+        <div class="pname" id="pkn2">Brazil</div>
+        <div class="pst" id="pks2">Staked 35,000</div>
+      </div>
+    </div>
+    <div class="sec-lbl">Coins to stake</div>
+    <div class="coin-row">
+      <div class="cbtn" onclick="pickCoin(100,this)">100</div>
+      <div class="cbtn" onclick="pickCoin(100000,this)">100000</div>
+      <div class="cbtn" onclick="pickCoin(10000,this)">10000</div>
+      <div class="cbtn" onclick="pickCoin(100000,this)">100000</div>
+    </div>
+    <div class="inp-wrap">
+      <input type="number" id="coin-inp" placeholder="Custom amount" min="1" oninput="onCustom()">
+      <span class="unit">coins</span>
+    </div>
+    <div class="bal-row">My balance: <b id="bal-disp">3,800</b> coins</div>
+    <button class="abtn a-dis" id="act-btn" onclick="onConfirm()">Select a team first</button>
+  </div>
+</div>
+
+<!-- ══ OVERLAY: Bet History ══ -->
+<div class="ov" id="ov-hist">
+  <div class="sheet">
+    <div class="sh-handle"></div>
+    <div class="sh-head">
+      <div class="sh-title">Bet History</div>
+      <button class="xbtn" onclick="closeOv('ov-hist')">✕</button>
+    </div>
+    <div class="hi-item">
+      <div class="hi-l"><div class="ht">🇳🇱 Netherlands vs 🇺🇸 USA</div><div class="hd">QF · Staked 200 coins on Netherlands</div><span class="htag">QF</span></div>
+      <div class="hi-r pos">+1,240</div>
+    </div>
+    <div class="hi-item">
+      <div class="hi-l"><div class="ht">🇫🇷 France vs 🇧🇪 Belgium</div><div class="hd">R16 · Staked 200 coins on France</div><span class="htag">R16</span></div>
+      <div class="hi-r pos">+820</div>
+    </div>
+    <div class="hi-item">
+      <div class="hi-l"><div class="ht">🇧🇷 Brazil vs 🇵🇾 Paraguay</div><div class="hd">R16 · Staked 150 coins on Brazil</div><span class="htag">R16</span></div>
+      <div class="hi-r neg">-100</div>
+    </div>
+    <div class="hi-item">
+      <div class="hi-l"><div class="ht">🏴󠁧󠁢󠁥󠁮󠁧󠁿 England vs 🇸🇪 Sweden</div><div class="hd">R16 · Staked 200 coins on England</div><span class="htag">R16</span></div>
+      <div class="hi-r pos">+410</div>
+    </div>
+    <div class="hi-item">
+      <div class="hi-l"><div class="ht">🇵🇹 Portugal vs 🇨🇭 Switzerland</div><div class="hd">R16 · Staked 200 coins on Switzerland</div><span class="htag">R16</span></div>
+      <div class="hi-r neg">-200</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ OVERLAY: Latest Result ══ -->
+<div class="ov ctr" id="ov-result">
+  <div class="rm-card">
+    <div class="rm-head">
+      <button class="rmx" onclick="closeOv('ov-result')">✕</button>
+      <h3>Latest Result</h3>
+      <div class="rm-total">Your total winnings +1,240(如果输了数值就显示0)</div>
+    </div>
+    <div class="rm-list">
+
+      <!-- 赢：显示本金+奖励总额，标注已下发 -->
+      <div class="rm-row">
+        <div class="rm-l">
+          <div class="rm-flags">🇳🇱🆚🇺🇸</div>
+          <div>
+            <div class="rm-match">Netherlands vs USA</div>
+            <div class="rm-det">Staked 200 · Picked Netherlands</div>
+            <div class="rm-sent">Coins sent to your account</div>
+          </div>
+        </div>
+        <div class="rm-r win">
+          +1,440
+          <span class="rsub">Principal 200<br>+ Reward 1,240</span>
+        </div>
+      </div>
+
+      <!-- 输：显示损失金额，无下发 -->
+      <div class="rm-row">
+        <div class="rm-l">
+          <div class="rm-flags">🇩🇪🆚🏴󠁧󠁢󠁥󠁮󠁧󠁿</div>
+          <div>
+            <div class="rm-match">Germany vs England</div>
+            <div class="rm-det">Staked 300 · Picked Germany</div>
+            <div class="rm-lost-note">England won · Coins contributed to pool</div>
+          </div>
+        </div>
+        <div class="rm-r lose">
+          -300
+          <span class="rsub">Better luck<br>next time</span>
+        </div>
+      </div>
+
+    </div>
+    <button class="rm-cont" onclick="closeOv('ov-result')">Continue betting</button>
+  </div>
+</div>
+
+<div class="toast" id="toast">Bet placed! Good luck.</div>
+
+<script>
+let balance = 3800, selTeam = 0, selCoins = 0;
+
+function showPage(pgId) {
+  document.querySelectorAll('.pg').forEach(p => p.classList.remove('on'));
+  document.getElementById(pgId).classList.add('on');
+  document.getElementById('hero-area').style.display = pgId === 'pg-main' ? '' : 'none';
+}
+
+document.querySelectorAll('.stage-tabs .stab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    tab.closest('.stage-tabs').querySelectorAll('.stab').forEach(t => t.classList.remove('on'));
+    tab.classList.add('on');
+    document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('on'));
+    const el = document.getElementById(tab.dataset.content);
+    if (el) el.classList.add('on');
+  });
+});
+
+function openOv(id) { document.getElementById(id).classList.add('show'); }
+function closeOv(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.ov').forEach(ov => {
+  ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('show'); });
+});
+
+function openBet(t1, t2, f1, f2, s1, s2) {
+  selTeam = 0; selCoins = 0;
+  document.getElementById('bet-title').textContent = t1 + ' vs ' + t2;
+  document.getElementById('bf1').textContent = f1; document.getElementById('bf2').textContent = f2;
+  document.getElementById('bn1').textContent = t1; document.getElementById('bn2').textContent = t2;
+  document.getElementById('pkf1').textContent = f1; document.getElementById('pkf2').textContent = f2;
+  document.getElementById('pkn1').textContent = t1; document.getElementById('pkn2').textContent = t2;
+  document.getElementById('pks1').textContent = s1 ? 'Staked ' + s1.toLocaleString() : 'Be the first!';
+  document.getElementById('pks2').textContent = s2 ? 'Staked ' + s2.toLocaleString() : 'Be the first!';
+  document.getElementById('coin-inp').value = '';
+  document.getElementById('bal-disp').textContent = balance.toLocaleString();
+  document.querySelectorAll('.pick').forEach(p => p.classList.remove('sel'));
+  document.querySelectorAll('.cbtn').forEach(b => b.classList.remove('sel'));
+  updateBtn();
+  openOv('ov-bet');
+}
+
+function pickTeam(n) {
+  selTeam = n;
+  document.querySelectorAll('.pick').forEach(p => p.classList.remove('sel'));
+  document.getElementById('pk'+n).classList.add('sel');
+  updateBtn();
+}
+
+function pickCoin(v, el) {
+  selCoins = v;
+  document.getElementById('coin-inp').value = v;
+  document.querySelectorAll('.cbtn').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel');
+  updateBtn();
+}
+
+function onCustom() {
+  const raw = parseInt(document.getElementById('coin-inp').value) || 0;
+  if (raw > 0 && raw < 100) {
+    showToast('Minimum bet is 100 coins 🪙');
+  }
+  selCoins = raw;
+  document.querySelectorAll('.cbtn').forEach(b => b.classList.remove('sel'));
+  updateBtn();
+}
+
+function updateBtn() {
+  const btn = document.getElementById('act-btn');
+  if (!selTeam) { btn.textContent = 'Select a team first'; btn.className = 'abtn a-dis'; return; }
+  if (!selCoins) { btn.textContent = 'Enter coin amount'; btn.className = 'abtn a-dis'; return; }
+  if (selCoins < 100) { btn.textContent = 'Minimum bet is 100 coins'; btn.className = 'abtn a-dis'; return; }
+  if (selCoins > balance) { btn.textContent = 'Insufficient coins — Top Up'; btn.className = 'abtn a-topup'; return; }
+  btn.textContent = 'Confirm Bet'; btn.className = 'abtn a-go';
+}
+
+function onConfirm() {
+  const btn = document.getElementById('act-btn');
+  if (btn.classList.contains('a-dis')) return;
+  if (btn.classList.contains('a-topup')) { showToast('跳转充值页面...'); return; }
+  balance -= selCoins;
+  closeOv('ov-bet');
+  showToast('Bet placed! Good luck.');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+setTimeout(() => openOv('ov-result'), 500);
+</script>
+</body>
+</html>
